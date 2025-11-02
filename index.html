@@ -1,0 +1,428 @@
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RoboArm Controller</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Custom styles for a dark, app-like feel */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
+        Arial, sans-serif;
+      overscroll-behavior: none; /* Prevents pull-to-refresh */
+    }
+    
+    /* Log colors */
+    .log-recv { color: #81c784; }
+    .log-sent { color: #64b5f6; }
+    .log-error { color: #e57373; font-weight: bold; }
+    .log-success { color: #4caf50; font-weight: bold; }
+    .log-bt { color: #9fa8da; }
+    .log-info { color: #a0a0c0; }
+
+    /* Custom D-Pad Button style */
+    .dpad-btn {
+      width: 70px;
+      height: 70px;
+      border-radius: 9999px; /* full circle */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 24px;
+      color: white;
+      background-color: #007bff;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      transition: background-color 0.1s ease;
+    }
+    .dpad-btn:active {
+      background-color: #0056b3;
+    }
+    
+    /* Stop button color */
+    .dpad-btn.stop-btn {
+      background-color: #e63946;
+    }
+    .dpad-btn.stop-btn:active {
+      background-color: #c12b35;
+    }
+    
+    /* Utility button styles */
+    .util-btn {
+      font-size: 14px;
+      font-weight: 600;
+      color: white;
+      padding: 10px 12px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      transition: background-color 0.1s ease;
+    }
+    .util-btn:active {
+      transform: scale(0.98);
+    }
+    .util-btn-icon {
+      font-size: 20px;
+    }
+    
+    /* Arm control row buttons */
+    .arm-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 9999px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 20px;
+      color: white;
+      background-color: #007bff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    .arm-btn:active {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+<body class="bg-[#1e1e2f] text-gray-200">
+
+  <!-- Main App Container -->
+  <div class="max-w-md mx-auto h-screen flex flex-col">
+
+    <!-- ===== CONNECTION SCREEN ===== -->
+    <div id="connection-screen" class="flex-1 flex flex-col p-5">
+      <h1 class="text-3xl font-bold text-center text-gray-100 mt-10">
+        RoboArm Controller
+      </h1>
+      <p class="text-lg text-center text-gray-400 mb-10">
+        Connect to your Robot
+      </p>
+
+      <!-- Scan Button -->
+      <button id="scan-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center text-lg shadow-lg mb-6">
+        <span class="text-2xl mr-3">B</span>
+        <span id="scan-btn-text">Scan for Devices</span>
+      </button>
+
+      <!-- Device List -->
+      <div id="device-list" class="flex-1 overflow-y-auto space-y-3">
+        <!-- Devices will be added here -->
+      </div>
+    </div>
+
+    <!-- ===== CONTROL SCREEN ===== -->
+    <div id="control-screen" class="hidden flex-1 flex flex-col">
+      <!-- Header -->
+      <header class="p-4 flex justify-between items-center bg-[#2a2a40] shadow-md">
+        <h2 class="text-xl font-bold text-green-400">Connected ✅</h2>
+        <button id="disconnect-btn" class="bg-red-600 text-white text-sm font-semibold py-2 px-3 rounded-lg">
+          Disconnect
+        </button>
+      </header>
+
+      <!-- Scrollable Controls -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-6">
+        
+        <!-- Car Controls -->
+        <section>
+          <h3 class="section-title">🚗 Car Controls</h3>
+          <div class="flex flex-col items-center space-y-2 mt-4">
+            <!-- Row 1: Forward -->
+            <div class="flex justify-center">
+              <button class="dpad-btn" data-command="F" data-feedback="🚗 Forward">▲</button>
+            </div>
+            <!-- Row 2: Left, Stop, Right -->
+            <div class="flex justify-center items-center space-x-4 w-full">
+              <button class="dpad-btn" data-command="L" data-feedback="🚗 Left">◀</button>
+              <button class="dpad-btn stop-btn" data-command="S" data-feedback="🚗 Stop">■</button>
+              <button class="dpad-btn" data-command="R" data-feedback="🚗 Right">▶</button>
+            </div>
+            <!-- Row 3: Backward -->
+            <div class="flex justify-center">
+              <button class="dpad-btn" data-command="B" data-feedback="🚗 Backward">▼</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Arm Controls -->
+        <section>
+          <h3 class="section-title">🤖 Arm Controls</h3>
+          <div class="space-y-4 mt-4">
+            <!-- Base -->
+            <div class="flex justify-between items-center px-2">
+              <span class="text-lg font-medium">🔄 Base</span>
+              <div class="flex space-x-4">
+                <button class="arm-btn" data-command="1" data-feedback="🔄 Base Left">◀</button>
+                <button class="arm-btn" data-command="2" data-feedback="🔄 Base Right">▶</button>
+              </div>
+            </div>
+            <!-- Shoulder -->
+            <div class="flex justify-between items-center px-2">
+              <span class="text-lg font-medium">💪 Shoulder</span>
+              <div class="flex space-x-4">
+                <button class="arm-btn" data-command="3" data-feedback="💪 Shoulder Up">▲</button>
+                <button class="arm-btn" data-command="4" data-feedback="💪 Shoulder Down">▼</button>
+              </div>
+            </div>
+            <!-- Elbow -->
+            <div class="flex justify-between items-center px-2">
+              <span class="text-lg font-medium">💪 Elbow</span>
+              <div class="flex space-x-4">
+                <button class="arm-btn" data-command="5" data-feedback="💪 Elbow Up">▲</button>
+                <button class="arm-btn" data-command="6" data-feedback="💪 Elbow Down">▼</button>
+              </div>
+            </div>
+            <!-- Gripper -->
+            <div class="flex justify-between items-center px-2">
+              <span class="text-lg font-medium">✋ Gripper</span>
+              <div class="flex space-x-4">
+                <button class="arm-btn" data-command="7" data-feedback="✋ Gripper Open">👐</button>
+                <button class="arm-btn" data-command="8" data-feedback="✊ Gripper Close">✊</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Utilities -->
+        <section>
+          <h3 class="section-title">🛠️ Utilities</h3>
+          <div class="flex justify-around mt-4">
+            <button class="util-btn bg-[#e9c46a]" data-command="0" data-feedback="🔄 Arm Reset to 90°">
+              <span class="util-btn-icon">⟳</span>
+              <span>Reset Arm</span>
+            </button>
+            <button class="util-btn bg-[#2a9d8f]" data-command="P" data-feedback="">
+              <span class="util-btn-icon">i</span>
+              <span>Positions</span>
+            </button>
+            <button class="util-btn bg-[#2a9d8f]" data-command="H" data-feedback="">
+              <span class="util-btn-icon">?</span>
+              <span>Help</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Log Window -->
+        <section>
+          <h3 class="section-title">📡 Log</h3>
+          <div id="log-container" class="h-48 bg-[#1a1a2a] rounded-lg p-3 overflow-y-auto flex flex-col-reverse font-mono text-xs space-y-1 space-y-reverse">
+            <!-- Logs will be prepended here -->
+          </div>
+        </section>
+
+      </div> <!-- /Scrollable Controls -->
+    </div> <!-- /Control Screen -->
+
+  </div> <!-- /Main App Container -->
+
+  <!-- Shared Section Title Style -->
+  <style>
+    .section-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #e0e0e0;
+      margin-top: 15px;
+      margin-bottom: 15px;
+      border-bottom-width: 1px;
+      border-bottom-color: #3a3a50;
+      padding-bottom: 5px;
+    }
+  </style>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // --- Get Elements ---
+      const connectionScreen = document.getElementById('connection-screen');
+      const controlScreen = document.getElementById('control-screen');
+      const scanBtn = document.getElementById('scan-btn');
+      const scanBtnText = document.getElementById('scan-btn-text');
+      const deviceList = document.getElementById('device-list');
+      const disconnectBtn = document.getElementById('disconnect-btn');
+      const logContainer = document.getElementById('log-container');
+      
+      // Get all control buttons
+      const controlButtons = document.querySelectorAll('[data-command]');
+
+      // --- App State ---
+      let isConnected = false;
+      let isScanning = false;
+      let logCount = 0;
+      const MAX_LOGS = 50;
+
+      // --- Core Functions ---
+
+      /**
+       * Shows a screen by ID and hides the other
+       * @param {'connection' | 'control'} screenId
+       */
+      function showScreen(screenId) {
+        if (screenId === 'control') {
+          connectionScreen.classList.add('hidden');
+          controlScreen.classList.remove('hidden');
+          controlScreen.classList.add('flex');
+        } else {
+          controlScreen.classList.add('hidden');
+          controlScreen.classList.remove('flex');
+          connectionScreen.classList.remove('hidden');
+        }
+      }
+
+      /**
+       * Adds a message to the log window
+       * @param {string} message - The log message text
+       * @param {string} type - 'info', 'sent', 'recv', 'error', 'success', 'bt'
+       */
+      function addLog(message, type = 'info') {
+        const logEntry = document.createElement('div');
+        logEntry.textContent = `[${type.toUpperCase()}] ${message}`;
+        logEntry.className = `log-${type}`;
+        
+        logContainer.prepend(logEntry);
+        
+        logCount++;
+        if (logCount > MAX_LOGS) {
+          logContainer.removeChild(logContainer.lastChild);
+          logCount--;
+        }
+      }
+
+      /**
+       * Simulates scanning for Bluetooth devices
+       */
+      function simulateScan() {
+        if (isScanning) return;
+        
+        isScanning = true;
+        deviceList.innerHTML = ''; // Clear old list
+        scanBtnText.textContent = 'Scanning...';
+        scanBtn.disabled = true;
+        scanBtn.classList.add('opacity-50');
+        addLog('Scanning for devices...', 'bt');
+
+        setTimeout(() => {
+          const devices = [
+            { id: '00:11:22:33:44:55', name: 'HC-05' },
+            { id: '98:D3:31:FD:23:01', name: 'BT-SPEAKER' },
+          ];
+
+          devices.forEach(device => {
+            const deviceEl = document.createElement('button');
+            deviceEl.className = 'w-full bg-[#2a2a40] p-4 rounded-lg text-left shadow';
+            deviceEl.innerHTML = `
+              <div class="font-bold text-lg">${device.name}</div>
+              <div class="text-sm text-gray-400">${device.id}</div>
+            `;
+            deviceEl.onclick = () => simulateConnect(device.name, device.id);
+            deviceList.appendChild(deviceEl);
+          });
+          
+          isScanning = false;
+          scanBtnText.textContent = 'Scan for Devices';
+          scanBtn.disabled = false;
+          scanBtn.classList.remove('opacity-50');
+          addLog('Scan complete.', 'bt');
+        }, 2000);
+      }
+
+      /**
+       * Simulates connecting to a device
+       * @param {string} deviceName
+       * @param {string} deviceId
+       */
+      function simulateConnect(deviceName, deviceId) {
+        addLog(`Connecting to ${deviceName} (${deviceId})...`, 'bt');
+        
+        setTimeout(() => {
+          isConnected = true;
+          logContainer.innerHTML = ''; // Clear logs
+          logCount = 0;
+          addLog(`Connected to ${deviceName} ✅ Send 'H' for help`, 'success');
+          showScreen('control');
+        }, 1000);
+      }
+
+      /**
+       * Simulates disconnecting
+       */
+      function simulateDisconnect() {
+        isConnected = false;
+        addLog('Disconnected.', 'error');
+        deviceList.innerHTML = ''; // Clear device list
+        showScreen('connection');
+      }
+
+      /**
+       * Simulates sending a command
+       * @param {string} command
+       * @param {string} feedbackMessage
+       */
+      function sendCommand(command, feedbackMessage) {
+        if (!isConnected) {
+          addLog('Not connected!', 'error');
+          return;
+        }
+
+        // In a real app, this is where you'd send `command`
+        // over the Bluetooth serial connection.
+        addLog(`Sent: ${command}`, 'sent');
+
+        // --- Simulation of receiving response ---
+        let response = feedbackMessage;
+
+        // Special handling for commands that return multi-line data
+        if (command === 'P') {
+          setTimeout(() => {
+            addLog('Recv: ───────────────────────', 'recv');
+            addLog('Recv: Base: 90°', 'recv');
+            addLog('Recv: Shoulder: 90°', 'recv');
+            addLog('Recv: Elbow: 90°', 'recv');
+            addLog('Recv: Gripper: 90°', 'recv');
+            addLog('Recv: ───────────────────────', 'recv');
+          }, 200);
+          return;
+        }
+
+        if (command === 'H') {
+          setTimeout(() => {
+            addLog('Recv: ═══ COMMAND LIST ═══', 'recv');
+            addLog('Recv: CAR: F, B, L, R, S', 'recv');
+            addLog('Recv: ARM: 1-8', 'recv');
+            addLog('Recv: UTILS: 0, P, H', 'recv');
+          }, 200);
+          return;
+        }
+
+        // Simple servo position simulation
+        if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(command)) {
+          const pos = Math.floor(Math.random() * 90) + 45; // Random pos 45-135
+          response = `${feedbackMessage} (${pos}°)`;
+        }
+
+        if (response) {
+          setTimeout(() => addLog(`Recv: ${response}`, 'recv'), 200);
+        }
+      }
+
+      // --- Attach Event Listeners ---
+      scanBtn.addEventListener('click', simulateScan);
+      disconnectBtn.addEventListener('click', simulateDisconnect);
+      
+      // Add listeners to all control buttons
+      controlButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const command = btn.dataset.command;
+          const feedback = btn.dataset.feedback;
+          sendCommand(command, feedback);
+        });
+      });
+
+      // --- Initial State ---
+      showScreen('connection');
+
+    });
+  </script>
+</body>
+</html>
